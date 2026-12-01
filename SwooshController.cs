@@ -115,12 +115,14 @@ public sealed class SwooshController : IDisposable
     // wheel deltas (not raw Precision Touchpad HID). Enable by setting SWOOSH_REMOTE_WHEEL=1.
     private readonly bool _remoteWheelEnabled = IsRemoteWheelEnabled();
     private readonly bool _remoteWheelInvert = RemoteWheelInvertEnabled();
-    private const int RemoteWheelTriggerDelta = 24;
+    private const int RemoteWheelTriggerDelta = 16;
     private const int RemoteWheelIdleResetMs = 220;
-    private const int RemoteWheelHudMs = 150;
+    private const int RemoteWheelHudMs = 260;
+    private const int RemoteWheelCooldownMs = 120;
     private int _remoteWheelAccumX;
     private int _remoteWheelAccumY;
     private long _remoteWheelLastTick;
+    private long _remoteWheelCooldownUntilTick;
     private readonly System.Windows.Threading.DispatcherTimer _remoteWheelHudTimer = new();
     private bool _mouseNeutralShown;
     private Win32.RECT _mouseWork;
@@ -422,6 +424,10 @@ public sealed class SwooshController : IDisposable
         if (dx == 0 && dy == 0)
             return false;
 
+        long now = Environment.TickCount64;
+        if (now < _remoteWheelCooldownUntilTick)
+            return true;
+
         IntPtr target = _snapper.ArmTarget(out _);
         if (target == IntPtr.Zero)
         {
@@ -430,7 +436,6 @@ public sealed class SwooshController : IDisposable
             return false;
         }
 
-        long now = Environment.TickCount64;
         if (now - _remoteWheelLastTick > RemoteWheelIdleResetMs)
         {
             _remoteWheelAccumX = 0;
@@ -456,9 +461,11 @@ public sealed class SwooshController : IDisposable
 
         _remoteWheelAccumX = 0;
         _remoteWheelAccumY = 0;
+        _remoteWheelCooldownUntilTick = now + RemoteWheelCooldownMs;
         if (zone == SnapZone.None)
             return true;
 
+        _mouseHudAnchor = pt;
         var work = _snapper.WorkAreaFor(target);
         var rect = zone == SnapZone.Minimize ? MinimizeHint(work) : WindowSnapper.ZoneRect(work, zone);
         _preview.ShowZone(rect, 1.0);

@@ -2,6 +2,10 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.85 - December 1, 2026
+
+- Further tuned Cloud PC remote-wheel input for lower latency and clearer feedback: reduced trigger threshold, added a short per-gesture cooldown to avoid bursty repeated snaps, fixed HUD anchoring so the chip appears at the real cursor location, and lengthened wheel-snap HUD visibility.
+
 ## 0.1.84 - December 1, 2026
 
 - Tuned experimental Cloud PC wheel-input mode for usability: direction now defaults to natural-scroll inversion (`SWOOSH_REMOTE_WHEEL_INVERT=0` disables it), wheel trigger threshold is lower for faster response, and snap feedback overlays are shown briefly so target previews are visible.
