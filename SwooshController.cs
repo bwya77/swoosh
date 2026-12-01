@@ -109,7 +109,13 @@ public sealed class SwooshController : IDisposable
     private double _mouseHoldDelayMs = 300;
     private const double MouseFailSafeSeconds = 8.0;
     private const double MouseGesturePixels = 120.0;
-    private const double MouseDeadPixels = 14.0;
+    private const double MouseDeadPixels = 10.0;
+    private const double MouseDeadPixelsSq = MouseDeadPixels * MouseDeadPixels;
+    private bool _mouseNeutralShown;
+    private Win32.RECT _mouseWork;
+    private bool _mouseHasWork;
+    private Win32.RECT _mouseRestoreRect;
+    private bool _mouseHasRestoreRect;
 
     private enum MouseHoldMode
     {
@@ -273,6 +279,10 @@ public sealed class SwooshController : IDisposable
         _mouseHudActive = true;
         _armed = true;
         _targetWasMax = WindowSnapper.IsMaximized(_target);
+        _mouseWork = _snapper.WorkAreaFor(_target);
+        _mouseHasWork = true;
+        _mouseHasRestoreRect = _targetWasMax &&
+            WindowSnapper.TryGetRestoreRect(_target, out _mouseRestoreRect);
         _maxRestored = false;
         _liveMoved = false;
         _liveZone = SnapZone.None;
@@ -285,6 +295,7 @@ public sealed class SwooshController : IDisposable
 
         _preview.Hide();
         ShowMouseSnap(SnapZone.None, 0);
+        _mouseNeutralShown = true;
         _mouseHoldTimer.Stop();
         _mouseHoldTimer.Interval = TimeSpan.FromMilliseconds(_mouseHoldDelayMs);
         _mouseHoldTimer.Start();
@@ -305,7 +316,7 @@ public sealed class SwooshController : IDisposable
 
         double dxPx = pt.X - _mouseStart.X;
         double dyPx = pt.Y - _mouseStart.Y;
-        double dist = Math.Sqrt(dxPx * dxPx + dyPx * dyPx);
+        double distSq = dxPx * dxPx + dyPx * dyPx;
         _lastVecX = dxPx / MouseGesturePixels;
         _lastVecY = dyPx / MouseGesturePixels;
         _downMaxY = Math.Max(_downMaxY, _lastVecY);
@@ -316,23 +327,32 @@ public sealed class SwooshController : IDisposable
             return;
         }
 
-        if (dist < MouseDeadPixels)
+        if (distSq < MouseDeadPixelsSq)
         {
-            _mouseDir = SwipeDirection.None;
-            _preview.Hide();
-            ShowMouseSnap(SnapZone.None, 0);
+            if (!_mouseNeutralShown)
+            {
+                _mouseDir = SwipeDirection.None;
+                _preview.Hide();
+                ShowMouseSnap(SnapZone.None, 0);
+                _mouseNeutralShown = true;
+            }
             return;
         }
         _mouseHoldTimer.Stop();
 
         _mouseDir = GestureEngine.Classify(_lastVecX, _lastVecY);
+        double dist = Math.Sqrt(distSq);
         double progress = Math.Clamp(dist / MouseGesturePixels, 0, 1);
         var zone = MapZone(_mouseDir);
 
         if (_minimizeEnabled && zone == SnapZone.Minimize && _downMaxY < _downThreshold)
         {
-            _preview.Hide();
-            ShowMouseSnap(SnapZone.None, 0);
+            if (!_mouseNeutralShown)
+            {
+                _preview.Hide();
+                ShowMouseSnap(SnapZone.None, 0);
+                _mouseNeutralShown = true;
+            }
             return;
         }
 
@@ -345,28 +365,33 @@ public sealed class SwooshController : IDisposable
 
         if (zone == SnapZone.None)
         {
-            _preview.Hide();
-            ShowMouseSnap(SnapZone.None, 0);
+            if (!_mouseNeutralShown)
+            {
+                _preview.Hide();
+                ShowMouseSnap(SnapZone.None, 0);
+                _mouseNeutralShown = true;
+            }
             return;
         }
+        _mouseNeutralShown = false;
 
         bool restoreInsteadOfMax = zone == SnapZone.Maximize && _targetWasMax;
         bool showRestore = zone == SnapZone.Maximize && (_targetWasMax || _maxRestored);
         _demo.SetCaption(showRestore ? "Restore" : ZoneCaption(zone));
 
-        var work = _snapper.WorkAreaFor(_target);
-        Win32.RECT rect = restoreInsteadOfMax && WindowSnapper.TryGetRestoreRect(_target, out var rr)
-            ? rr
+        var work = _mouseHasWork ? _mouseWork : _snapper.WorkAreaFor(_target);
+        Win32.RECT rect = restoreInsteadOfMax && _mouseHasRestoreRect
+            ? _mouseRestoreRect
             : zone == SnapZone.Minimize ? MinimizeHint(work) : WindowSnapper.ZoneRect(work, zone);
         _preview.ShowZone(rect, progress);
-        ShowMouseZoneOrRestoreChip(zone, progress, showRestore);
+        ShowMouseZoneOrRestoreChip(zone, progress, showRestore, work);
     }
 
     private void OnMouseReleased(Win32.POINT pt)
     {
         System.Windows.Application.Current?.Dispatcher.BeginInvoke(
             new Action(() => CompleteMouseRelease(pt)),
-            System.Windows.Threading.DispatcherPriority.Background);
+            System.Windows.Threading.DispatcherPriority.Input);
     }
 
     private void CompleteMouseRelease(Win32.POINT pt)
@@ -540,16 +565,15 @@ public sealed class SwooshController : IDisposable
         _chip.ShowSnapAt(zone, progress, _mouseHudAnchor);
     }
 
-    private void ShowMouseZoneOrRestoreChip(SnapZone zone, double progress, bool restore)
+    private void ShowMouseZoneOrRestoreChip(SnapZone zone, double progress, bool restore, Win32.RECT work)
     {
-        if (restore && WindowSnapper.TryGetRestoreRect(_target, out var rr))
+        if (restore && _mouseHasRestoreRect)
         {
-            var work = _snapper.WorkAreaFor(_target);
             double w = Math.Max(1, work.Width), h = Math.Max(1, work.Height);
-            double x0 = Math.Clamp((rr.Left - work.Left) / w, 0, 1);
-            double y0 = Math.Clamp((rr.Top - work.Top) / h, 0, 1);
-            double x1 = Math.Clamp((rr.Right - work.Left) / w, 0, 1);
-            double y1 = Math.Clamp((rr.Bottom - work.Top) / h, 0, 1);
+            double x0 = Math.Clamp((_mouseRestoreRect.Left - work.Left) / w, 0, 1);
+            double y0 = Math.Clamp((_mouseRestoreRect.Top - work.Top) / h, 0, 1);
+            double x1 = Math.Clamp((_mouseRestoreRect.Right - work.Left) / w, 0, 1);
+            double y1 = Math.Clamp((_mouseRestoreRect.Bottom - work.Top) / h, 0, 1);
             _chip.ShowFractionAt(x0, y0, x1, y1, progress, _mouseHudAnchor);
         }
         else
@@ -586,6 +610,9 @@ public sealed class SwooshController : IDisposable
         _mouseDesktopLean = null;
         _mouseMonitorDir = null;
         _haveCurFrac = false;
+        _mouseNeutralShown = false;
+        _mouseHasWork = false;
+        _mouseHasRestoreRect = false;
     }
 
     public SwooshController()

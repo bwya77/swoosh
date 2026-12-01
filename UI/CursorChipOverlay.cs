@@ -1505,7 +1505,11 @@ public sealed class CursorChipOverlay
         // crossed a DPI boundary, WPF raises WM_DPICHANGED asynchronously and the hook
         // re-pins and reveals then. If no boundary was crossed, this reveals immediately.
         if (!_shown)
-            _win.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(TryReveal));
+        {
+            TryReveal();
+            if (!_shown)
+                _win.Dispatcher.BeginInvoke(DispatcherPriority.Render, new Action(TryReveal));
+        }
     }
 
     /// <summary>Size and position the window in physical pixels for the pending cursor and

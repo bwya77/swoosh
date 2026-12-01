@@ -7,6 +7,7 @@ What's new in Swoosh. Newest changes are at the top.
 - Made release artifact naming explicit by channel: installer binaries now include `-admin-` and portable zips include `-nonadmin-`, so it's clear which build requires elevation and which one does not.
 - Fixed first-run onboarding repeatedly appearing when the tutorial window is dismissed. Closing the window now marks onboarding as completed.
 - Improved the "no Precision Touchpad" startup warning for mouse-only workflows: when Mouse middle-button HUD is enabled, that warning is now suppressed.
+- Improved mouse-HUD responsiveness on lower-core/virtualized PCs by trimming per-move work in the middle-button gesture path, reducing dead-zone friction, and revealing the HUD window immediately when DPI state already matches.
 
 ## 0.1.80 - December 1, 2026
 
