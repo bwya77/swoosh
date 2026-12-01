@@ -2,6 +2,11 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.80 - December 1, 2026
+
+- Added a dedicated non-admin portable release channel for both x64 and ARM64. Portable zip artifacts are now published from a standard as-invoker build (no UIAccess), so they run without local administrator rights.
+- Kept the installer channel UIAccess-enabled for full elevated-window control. Installer artifacts continue to be built from the Program Files/UIAccess publish path.
+
 ## 0.1.79 - November 10, 2026
 
 - Removed thirds snapping, its gesture tile and modifier selector, and the sensitivity slider that only adjusted the thirds grid. Existing mouse-HUD activation, halves, quarters, and move-to-display settings are preserved.
