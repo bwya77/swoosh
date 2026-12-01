@@ -132,8 +132,8 @@ Releases are produced by `.github/workflows/release.yml`. Every push to `main`
 builds win-x64 and win-arm64, signs the binaries and the installers with Azure
 Trusted Signing, and publishes a GitHub Release with:
 
-- the installers (`SwooshSetup-<version>-win-<arch>.exe`),
-- the portable zips (`Swoosh-<version>-win-<arch>.zip`),
+- the installers (`SwooshSetup-<version>-admin-win-<arch>.exe`),
+- the portable zips (`Swoosh-<version>-nonadmin-win-<arch>.zip`),
 - `SHA256SUMS.txt`,
 - a signed SLSA build provenance bundle (`.intoto.jsonl`).
 
@@ -141,13 +141,13 @@ You can verify any download:
 
 ```powershell
 # Authenticode signature (verified publisher)
-Get-AuthenticodeSignature .\SwooshSetup-<version>-win-<arch>.exe | Format-List Status, SignerCertificate
+Get-AuthenticodeSignature .\SwooshSetup-<version>-admin-win-<arch>.exe | Format-List Status, SignerCertificate
 
 # SLSA build provenance (proves it was built by this repo's CI from this source)
-gh attestation verify .\SwooshSetup-<version>-win-<arch>.exe --repo bwya77/swoosh
+gh attestation verify .\SwooshSetup-<version>-admin-win-<arch>.exe --repo bwya77/swoosh
 
 # SHA-256 against the published SHA256SUMS.txt
-Get-FileHash .\SwooshSetup-<version>-win-<arch>.exe -Algorithm SHA256
+Get-FileHash .\SwooshSetup-<version>-admin-win-<arch>.exe -Algorithm SHA256
 ```
 
 See [SECURITY.md](../SECURITY.md) for the full security policy and

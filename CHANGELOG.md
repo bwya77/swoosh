@@ -2,6 +2,12 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.81 - December 1, 2026
+
+- Made release artifact naming explicit by channel: installer binaries now include `-admin-` and portable zips include `-nonadmin-`, so it's clear which build requires elevation and which one does not.
+- Fixed first-run onboarding repeatedly appearing when the tutorial window is dismissed. Closing the window now marks onboarding as completed.
+- Improved the "no Precision Touchpad" startup warning for mouse-only workflows: when Mouse middle-button HUD is enabled, that warning is now suppressed.
+
 ## 0.1.80 - December 1, 2026
 
 - Added a dedicated non-admin portable release channel for both x64 and ARM64. Portable zip artifacts are now published from a standard as-invoker build (no UIAccess), so they run without local administrator rights.

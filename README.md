@@ -39,13 +39,13 @@ Download the latest build from the
 **Installer (recommended).** Run the signed installer. It installs to Program
 Files, adds a Start Menu shortcut, can start with Windows, and updates itself.
 
-- `SwooshSetup-<version>-win-arm64.exe` for ARM64 devices (Surface Pro X,
+- `SwooshSetup-<version>-admin-win-arm64.exe` for ARM64 devices (Surface Pro X,
   Surface Pro 9 5G, and similar)
-- `SwooshSetup-<version>-win-x64.exe` for everything else
+- `SwooshSetup-<version>-admin-win-x64.exe` for everything else
 
 **Portable (no install, non-admin).** Unzip and run `Swoosh.exe`.
 
-- `Swoosh-<version>-win-arm64.zip` or `Swoosh-<version>-win-x64.zip`
+- `Swoosh-<version>-nonadmin-win-arm64.zip` or `Swoosh-<version>-nonadmin-win-x64.zip`
 
 Portable builds run without admin rights. They do not use UIAccess, so they cannot
 control elevated/admin windows. For that, use the signed installer build.

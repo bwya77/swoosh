@@ -52,8 +52,8 @@ Swoosh is a local Windows utility. For transparency:
 Get-AuthenticodeSignature .\Swoosh.exe | Format-List Status, SignerCertificate
 
 # 2. SLSA build provenance (proves it was built by this repo's CI)
-gh attestation verify .\Swoosh-<version>-win-<arch>.zip --repo bwya77/swoosh
+gh attestation verify .\Swoosh-<version>-nonadmin-win-<arch>.zip --repo bwya77/swoosh
 
 # 3. SHA-256 checksum against the published SHA256SUMS.txt
-Get-FileHash .\Swoosh-<version>-win-<arch>.zip -Algorithm SHA256
+Get-FileHash .\Swoosh-<version>-nonadmin-win-<arch>.zip -Algorithm SHA256
 ```

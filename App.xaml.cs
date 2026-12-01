@@ -100,11 +100,11 @@ public partial class App : System.Windows.Application
         _ = System.Threading.Tasks.Task.Run(() =>
         {
             Diagnostics.WriteStartupReport();
-            if (!Diagnostics.TouchpadDetected)
+            if (!Diagnostics.TouchpadDetected && !_settings.Current.MouseMiddleButtonHudEnabled)
             {
                 Dispatcher.BeginInvoke(() => _tray?.ShowBalloonTip(
                     9000, "Swoosh: no Precision Touchpad found",
-                    "Swoosh needs a Windows Precision Touchpad. External mice and older (non-precision) touchpads aren't supported, so gestures won't work on this PC.",
+                    "Swoosh touchpad gestures need a Windows Precision Touchpad. If you're using mouse-only mode, turn on Mouse middle-button HUD in Settings > Snapping.",
                     Forms.ToolTipIcon.Warning));
             }
         });
@@ -205,20 +205,35 @@ public partial class App : System.Windows.Application
             var accent = UI.AccentColors.Resolve(
                 _settings.Current.OverlayUseAccent, _settings.Current.OverlayColor);
             _onboarding = new UI.OnboardingWindow(accent);
+            bool markedComplete = false;
             _onboarding.Completed += () =>
             {
-                if (!_settings.Current.OnboardingCompleted)
-                {
-                    var s = _settings.Current.Clone();
-                    s.OnboardingCompleted = true;
-                    _settings.Save(s);
-                }
+                markedComplete = true;
+                MarkOnboardingComplete();
             };
-            _onboarding.Closed += (_, _) => _onboarding = null;
+            _onboarding.Closed += (_, _) =>
+            {
+                if (!markedComplete)
+                    MarkOnboardingComplete();
+                _onboarding = null;
+            };
             _onboarding.Show();
             _onboarding.Activate();
         }
         catch (Exception ex) { Log.Write($"Onboarding failed: {ex}"); }
+    }
+
+    /// <summary>Persist "tutorial seen" once, whether the user completes all steps or simply closes
+    /// the first-run window. This avoids replaying onboarding on every launch in short-session setups
+    /// (for example VDI / Cloud PC workflows) where users may dismiss it intentionally.</summary>
+    private void MarkOnboardingComplete()
+    {
+        if (_settings.Current.OnboardingCompleted)
+            return;
+
+        var s = _settings.Current.Clone();
+        s.OnboardingCompleted = true;
+        _settings.Save(s);
     }
 
     /// <summary>Render each tutorial demo step's animation to a PNG frame sequence (one folder per
