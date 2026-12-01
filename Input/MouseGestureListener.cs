@@ -27,6 +27,7 @@ public sealed class MouseGestureListener : IDisposable
     public event Func<Win32.POINT, bool>? Pressed;
     public event Action<Win32.POINT>? Moved;
     public event Action<Win32.POINT>? Released;
+    public event Func<Win32.POINT, int, int, bool>? Wheel;
 
     public MouseGestureListener() : this(Win32.IsKeyDown, installHook: true)
     {
@@ -76,6 +77,15 @@ public sealed class MouseGestureListener : IDisposable
         {
             Moved?.Invoke(data.pt);
             return false;
+        }
+
+        if (!_releasePending && Enabled && (msg == Win32.WM_MOUSEWHEEL || msg == Win32.WM_MOUSEHWHEEL))
+        {
+            int delta = (short)((data.mouseData >> 16) & 0xFFFF);
+            int dx = msg == Win32.WM_MOUSEHWHEEL ? delta : 0;
+            int dy = msg == Win32.WM_MOUSEWHEEL ? delta : 0;
+            if (Wheel?.Invoke(data.pt, dx, dy) == true)
+                return true;
         }
 
         if (_releasePending || !Enabled) return false;

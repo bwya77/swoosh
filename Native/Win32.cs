@@ -432,6 +432,8 @@ public static class Win32
     public const int WM_RBUTTONDOWN = 0x0204;
     public const int WM_MBUTTONDOWN = 0x0207;
     public const int WM_MBUTTONUP = 0x0208;
+    public const int WM_MOUSEWHEEL = 0x020A;
+    public const int WM_MOUSEHWHEEL = 0x020E;
     public const int WM_NCLBUTTONDOWN = 0x00A1;
     public const int WM_NCRBUTTONDOWN = 0x00A4;
     public const uint LLMHF_INJECTED = 0x00000001;

@@ -2,6 +2,10 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.83 - December 1, 2026
+
+- Added an experimental Cloud PC remote-input mode (set `SWOOSH_REMOTE_WHEEL=1`) that maps remoted wheel deltas over a window titlebar to snap actions, so host trackpad swipes can drive Swoosh even when Precision Touchpad HID is not forwarded into the session.
+
 ## 0.1.82 - December 1, 2026
 
 - Improved mouse-HUD responsiveness on lower-core/virtualized PCs by trimming per-move work in the middle-button gesture path, reducing dead-zone friction, and revealing the HUD window immediately when DPI state already matches.
