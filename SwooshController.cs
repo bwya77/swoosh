@@ -123,6 +123,8 @@ public sealed class SwooshController : IDisposable
     private int _remoteWheelAccumY;
     private long _remoteWheelLastTick;
     private long _remoteWheelCooldownUntilTick;
+    private IntPtr _remoteWheelGestureTarget;
+    private bool _remoteWheelCommitted;
     private readonly System.Windows.Threading.DispatcherTimer _remoteWheelHudTimer = new();
     private bool _mouseNeutralShown;
     private Win32.RECT _mouseWork;
@@ -428,20 +430,29 @@ public sealed class SwooshController : IDisposable
         if (now < _remoteWheelCooldownUntilTick)
             return true;
 
-        IntPtr target = _snapper.ArmTarget(out _);
-        if (target == IntPtr.Zero)
-        {
-            _remoteWheelAccumX = 0;
-            _remoteWheelAccumY = 0;
-            return false;
-        }
-
         if (now - _remoteWheelLastTick > RemoteWheelIdleResetMs)
         {
             _remoteWheelAccumX = 0;
             _remoteWheelAccumY = 0;
+            _remoteWheelGestureTarget = IntPtr.Zero;
+            _remoteWheelCommitted = false;
         }
         _remoteWheelLastTick = now;
+
+        if (_remoteWheelCommitted)
+            return true;
+
+        if (_remoteWheelGestureTarget == IntPtr.Zero)
+        {
+            _remoteWheelGestureTarget = _snapper.ArmTarget(out _);
+            if (_remoteWheelGestureTarget == IntPtr.Zero)
+            {
+                _remoteWheelAccumX = 0;
+                _remoteWheelAccumY = 0;
+                return false;
+            }
+        }
+
         _remoteWheelAccumX += dx;
         _remoteWheelAccumY += dy;
 
@@ -462,10 +473,12 @@ public sealed class SwooshController : IDisposable
         _remoteWheelAccumX = 0;
         _remoteWheelAccumY = 0;
         _remoteWheelCooldownUntilTick = now + RemoteWheelCooldownMs;
+        _remoteWheelCommitted = true;
         if (zone == SnapZone.None)
             return true;
 
         _mouseHudAnchor = pt;
+        var target = _remoteWheelGestureTarget;
         var work = _snapper.WorkAreaFor(target);
         var rect = zone == SnapZone.Minimize ? MinimizeHint(work) : WindowSnapper.ZoneRect(work, zone);
         _preview.ShowZone(rect, 1.0);

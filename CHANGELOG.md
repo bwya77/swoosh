@@ -2,6 +2,10 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.86 - December 1, 2026
+
+- Fixed remote-wheel gesture chaining in Cloud PC mode. A wheel-gesture burst now locks to the first armed target window and commits at most one snap until the gesture goes idle, preventing follow-on snaps to windows revealed behind the moved target.
+
 ## 0.1.85 - December 1, 2026
 
 - Further tuned Cloud PC remote-wheel input for lower latency and clearer feedback: reduced trigger threshold, added a short per-gesture cooldown to avoid bursty repeated snaps, fixed HUD anchoring so the chip appears at the real cursor location, and lengthened wheel-snap HUD visibility.
