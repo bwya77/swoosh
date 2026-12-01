@@ -43,9 +43,12 @@ Files, adds a Start Menu shortcut, can start with Windows, and updates itself.
   Surface Pro 9 5G, and similar)
 - `SwooshSetup-<version>-win-x64.exe` for everything else
 
-**Portable (no install).** Unzip and run `Swoosh.exe`.
+**Portable (no install, non-admin).** Unzip and run `Swoosh.exe`.
 
 - `Swoosh-<version>-win-arm64.zip` or `Swoosh-<version>-win-x64.zip`
+
+Portable builds run without admin rights. They do not use UIAccess, so they cannot
+control elevated/admin windows. For that, use the signed installer build.
 
 You do not need to install .NET. The runtime is bundled. Everything is code
 signed, and each release ships `SHA256SUMS.txt` plus a signed build provenance

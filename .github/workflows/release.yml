@@ -76,20 +76,27 @@ jobs:
           }
           exit 0
 
-      # Publish the main tray app (single-file) and the WinUI settings app into a
-      # "Settings" subfolder next to it, for each architecture. The tray app looks
-      # for Swoosh.Settings.exe in that subfolder at runtime.
+      # Publish two channels per architecture:
+      # - portable (non-admin, no UIAccess) -> zip artifacts
+      # - installer (UIAccess-enabled) -> Program Files installer payload
+      # The tray app looks for Swoosh.Settings.exe in a "Settings" subfolder.
       - name: Publish win-x64
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
           dotnet publish Swoosh.csproj -c Release -r win-x64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:UiAccess=true `
-            -p:Version=$v -o publish/win-x64
+            -p:Version=$v -o publish-portable/win-x64
           dotnet publish Swoosh.Settings/Swoosh.Settings.csproj -c Release -r win-x64 `
             -p:Platform=x64 --self-contained true -p:WindowsAppSDKSelfContained=true `
-            -p:Version=$v -o publish/win-x64/Settings
+            -p:Version=$v -o publish-portable/win-x64/Settings
+          dotnet publish Swoosh.csproj -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:UiAccess=true `
+            -p:Version=$v -o publish-installer/win-x64
+          dotnet publish Swoosh.Settings/Swoosh.Settings.csproj -c Release -r win-x64 `
+            -p:Platform=x64 --self-contained true -p:WindowsAppSDKSelfContained=true `
+            -p:Version=$v -o publish-installer/win-x64/Settings
 
       - name: Publish win-arm64
         shell: pwsh
@@ -97,11 +104,17 @@ jobs:
           $v = "${{ steps.ver.outputs.version }}"
           dotnet publish Swoosh.csproj -c Release -r win-arm64 --self-contained true `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:UiAccess=true `
-            -p:Version=$v -o publish/win-arm64
+            -p:Version=$v -o publish-portable/win-arm64
           dotnet publish Swoosh.Settings/Swoosh.Settings.csproj -c Release -r win-arm64 `
             -p:Platform=arm64 --self-contained true -p:WindowsAppSDKSelfContained=true `
-            -p:Version=$v -o publish/win-arm64/Settings
+            -p:Version=$v -o publish-portable/win-arm64/Settings
+          dotnet publish Swoosh.csproj -c Release -r win-arm64 --self-contained true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:UiAccess=true `
+            -p:Version=$v -o publish-installer/win-arm64
+          dotnet publish Swoosh.Settings/Swoosh.Settings.csproj -c Release -r win-arm64 `
+            -p:Platform=arm64 --self-contained true -p:WindowsAppSDKSelfContained=true `
+            -p:Version=$v -o publish-installer/win-arm64/Settings
 
       # The self-contained Windows App SDK bundles a large AI/ML runtime the
       # settings app never calls. Drop those native DLLs to keep downloads small.
@@ -109,11 +122,13 @@ jobs:
         shell: pwsh
         run: |
           $patterns = 'onnxruntime*.dll','Microsoft.AI.MachineLearning*.dll','DirectML*.dll'
-          foreach ($rid in 'win-x64','win-arm64') {
-            $dir = "publish/$rid/Settings"
-            if (Test-Path $dir) {
-              Get-ChildItem $dir -Recurse -Include $patterns -EA SilentlyContinue |
-                ForEach-Object { Write-Host "trim $($_.Name)"; Remove-Item $_.FullName -Force -EA SilentlyContinue }
+          foreach ($channel in 'publish-portable','publish-installer') {
+            foreach ($rid in 'win-x64','win-arm64') {
+              $dir = "$channel/$rid/Settings"
+              if (Test-Path $dir) {
+                Get-ChildItem $dir -Recurse -Include $patterns -EA SilentlyContinue |
+                  ForEach-Object { Write-Host "trim $($_.Name)"; Remove-Item $_.FullName -Force -EA SilentlyContinue }
+              }
             }
           }
 
@@ -133,15 +148,15 @@ jobs:
           endpoint: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.TRUSTED_SIGNING_PROFILE }}
-          files-folder: ${{ github.workspace }}\publish
+          files-folder: ${{ github.workspace }}
           files-folder-filter: exe
           files-folder-recurse: true
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
 
-      # Build a Windows installer (Inno Setup) per architecture from the signed publish
-      # output. ISCC ships on the runner; install it on the fly if a future image drops it.
+      # Build a Windows installer (Inno Setup) per architecture from the signed
+      # UIAccess payload. ISCC ships on the runner; install it on the fly if a future image drops it.
       - name: Build installers
         shell: pwsh
         run: |
@@ -153,7 +168,7 @@ jobs:
           }
           if (-not $iscc) { throw "ISCC (Inno Setup) not found" }
           foreach ($arch in 'x64','arm64') {
-            & "$iscc" "/DAppVersion=$v" "/DArch=$arch" "/DSourceDir=$env:GITHUB_WORKSPACE\publish\win-$arch" "/O$env:GITHUB_WORKSPACE" "installer\Swoosh.iss"
+            & "$iscc" "/DAppVersion=$v" "/DArch=$arch" "/DSourceDir=$env:GITHUB_WORKSPACE\publish-installer\win-$arch" "/O$env:GITHUB_WORKSPACE" "installer\Swoosh.iss"
             if ($LASTEXITCODE -ne 0) { throw "ISCC failed for $arch" }
           }
           Get-ChildItem SwooshSetup-*.exe | ForEach-Object { Write-Host "$($_.Name)  $([math]::Round($_.Length/1MB,1)) MB" }
@@ -180,8 +195,8 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ steps.ver.outputs.version }}"
-          Compress-Archive -Path publish/win-x64/*   -DestinationPath "Swoosh-$v-win-x64.zip"   -Force
-          Compress-Archive -Path publish/win-arm64/* -DestinationPath "Swoosh-$v-win-arm64.zip" -Force
+          Compress-Archive -Path publish-portable/win-x64/*   -DestinationPath "Swoosh-$v-win-x64.zip"   -Force
+          Compress-Archive -Path publish-portable/win-arm64/* -DestinationPath "Swoosh-$v-win-arm64.zip" -Force
           Get-ChildItem *.zip | ForEach-Object { Write-Host "$($_.Name)  $([math]::Round($_.Length/1MB,1)) MB" }
 
       # Publish SHA-256 checksums so users can verify the integrity of a download.
