@@ -77,11 +77,13 @@ A few more:
   release to drop the window. Hold still first to show the virtual
   desktop/app-switcher HUD, or hold the move-to-display modifier to show the
   physical monitor map.
-- Cloud PC experimental input: set environment variable `SWOOSH_REMOTE_WHEEL=1`
-  before launch to treat wheel gestures over a titlebar as snap actions
-  (useful when host trackpad swipes are remoted as wheel deltas instead of
-  Precision Touchpad HID input). Direction is inverted by default for natural
-  scrolling clients; set `SWOOSH_REMOTE_WHEEL_INVERT=0` to disable inversion.
+- Cloud PC experimental input: in Settings > Snapping > Mouse middle-button HUD,
+  turn on **Cloud/Remote trackpad wheel mode** to treat wheel gestures over a
+  titlebar as snap actions (useful when host trackpad swipes are remoted as
+  wheel deltas instead of Precision Touchpad HID input). This mode only runs in
+  remote sessions. **Invert remote wheel direction** is on by default for
+  natural-scrolling clients. Advanced override env vars still work:
+  `SWOOSH_REMOTE_WHEEL` and `SWOOSH_REMOTE_WHEEL_INVERT`.
 - Pinch out to go fullscreen, pinch in to restore.
 - Hold two fingers, then swipe to move the window to another monitor or virtual
   desktop.

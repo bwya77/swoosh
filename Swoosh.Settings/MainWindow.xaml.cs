@@ -93,6 +93,7 @@ public sealed partial class MainWindow : Window
         new("Phantom contact filtering", "general", "touchpad firmware filtering", "phantom"),
         new("Gesture tutorial", "general", "onboarding replay tutorial", "tutorial"),
         new("Mouse middle-button HUD", "snapping", "mouse hud middle left click button ctrl control shift alt modifier shortcut touchpad", "mouse"),
+        new("Cloud/remote trackpad wheel mode", "snapping", "remote cloud pc windows app rdp wheel trackpad gesture", "mouse"),
         new("Live window preview", "snapping", "preview real window live", "live-preview"),
         new("Move cursor with window", "snapping", "cursor follow snap", "move-cursor"),
         new("Swipe down", "snapping", "minimize close chooser", "swipe-down"),
@@ -449,6 +450,8 @@ public sealed partial class MainWindow : Window
         MouseHudToggle.IsOn = s.MouseMiddleButtonHudEnabled;
         MouseHudModifierCombo.SelectedIndex = s.MouseHudModifier is { } mouseModifier
             ? ModifierIndex(mouseModifier) + 1 : 0;
+        RemoteWheelToggle.IsOn = s.RemoteWheelEnabled;
+        RemoteWheelInvertToggle.IsOn = s.RemoteWheelInvert;
         UpdateMouseHudControls();
         ResizeHorizontalToggle.IsOn = s.ResizeHorizontalEnabled;
         ResizeVerticalToggle.IsOn = s.ResizeVerticalEnabled;
@@ -514,6 +517,8 @@ public sealed partial class MainWindow : Window
         MouseMiddleButtonHudEnabled = MouseHudToggle.IsOn,
         MouseHudModifier = MouseHudModifierCombo.SelectedIndex > 0
             ? ModifierFromIndex(MouseHudModifierCombo.SelectedIndex - 1) : null,
+        RemoteWheelEnabled = RemoteWheelToggle.IsOn,
+        RemoteWheelInvert = RemoteWheelInvertToggle.IsOn,
         ResizeHorizontalEnabled = ResizeHorizontalToggle.IsOn,
         ResizeVerticalEnabled = ResizeVerticalToggle.IsOn,
         FiveFingerEnabled = FiveFingerToggle.IsOn,
@@ -587,10 +592,17 @@ public sealed partial class MainWindow : Window
         SaveIfReady();
     }
 
+    private void OnRemoteWheelToggled(object sender, RoutedEventArgs e)
+    {
+        UpdateMouseHudControls();
+        SaveIfReady();
+    }
+
     private void UpdateMouseHudControls()
     {
-        if (MouseHudModifierCombo == null || MouseHudToggle == null) return;
+        if (MouseHudModifierCombo == null || MouseHudToggle == null || RemoteWheelToggle == null || RemoteWheelInvertToggle == null) return;
         MouseHudModifierCombo.IsEnabled = MouseHudToggle.IsOn;
+        RemoteWheelInvertToggle.IsEnabled = RemoteWheelToggle.IsOn;
     }
 
     private void OnMouseHudChanged(object sender, SelectionChangedEventArgs e) => SaveIfReady();

@@ -694,6 +694,39 @@
                                         <TextBlock Text="Only the selected trigger opens this HUD. For a modifier + Left button trigger, that modifier activates the HUD rather than move-to-display."
                                                    TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+                                        <Border Height="1"
+                                                Background="{ThemeResource DividerStrokeColorDefaultBrush}" />
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="2">
+                                                <TextBlock Text="Cloud/Remote trackpad wheel mode" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                <TextBlock Text="Experimental. In remote sessions, map remoted wheel deltas over a titlebar to snap gestures."
+                                                           TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <ToggleSwitch x:Name="RemoteWheelToggle" Grid.Column="1" Margin="12,0,0,0"
+                                                          VerticalAlignment="Center" Toggled="OnRemoteWheelToggled" />
+                                        </Grid>
+
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <StackPanel Grid.Column="0" Spacing="2">
+                                                <TextBlock Text="Invert remote wheel direction" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                                                <TextBlock Text="Keeps natural trackpad swipe direction in most remoting clients."
+                                                           TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}"
+                                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                            </StackPanel>
+                                            <ToggleSwitch x:Name="RemoteWheelInvertToggle" Grid.Column="1" Margin="12,0,0,0"
+                                                          VerticalAlignment="Center" Toggled="OnSettingToggled" />
+                                        </Grid>
                                     </StackPanel>
                                 </StackPanel>
                                 <ToggleSwitch x:Name="MouseHudToggle" Grid.Column="2" Margin="12,0,0,0"

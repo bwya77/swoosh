@@ -200,6 +200,15 @@ public sealed class AppSettings
     /// that modifier + left button instead. Only the selected trigger is enabled.</summary>
     public GridModifier? MouseHudModifier { get; set; }
 
+    /// <summary>Experimental remote-session input mode: treat remoted wheel deltas over a
+    /// titlebar as snap gestures when Precision Touchpad HID is unavailable. Runtime also
+    /// requires the app to be running in a remote session.</summary>
+    public bool RemoteWheelEnabled { get; set; } = false;
+
+    /// <summary>Invert remote wheel gesture direction mapping. On by default to match natural-
+    /// scrolling trackpads commonly used through remoting clients.</summary>
+    public bool RemoteWheelInvert { get; set; } = true;
+
     /// <summary>When true, a virtual-desktop move (hold then swipe) previews the destination
     /// desktop: the strip HUD highlights the desktop the window will jump to as you aim across
     /// it (a longer swipe targets a further desktop), and the move commits on release rather

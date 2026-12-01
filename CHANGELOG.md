@@ -2,6 +2,12 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.88 - December 1, 2026
+
+- Promoted Cloud PC remote-wheel input from env-var-only to a first-class Settings toggle under Snapping > Mouse middle-button HUD, with a matching direction-invert toggle.
+- Added a runtime safety gate so remote-wheel mode only auto-enables from settings when Swoosh is running in a remote session, preventing non-cloud PCs from changing behavior.
+- Kept `SWOOSH_REMOTE_WHEEL` and `SWOOSH_REMOTE_WHEEL_INVERT` as explicit diagnostics overrides.
+
 ## 0.1.87 - December 1, 2026
 
 - Improved remote-wheel continuity in Cloud PC mode: after one snap commits, a new direction can now re-arm immediately on the same target without requiring finger lift, while same-direction wheel tail is still suppressed to prevent accidental repeat snaps.

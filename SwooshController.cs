@@ -112,9 +112,11 @@ public sealed class SwooshController : IDisposable
     private const double MouseDeadPixels = 10.0;
     private const double MouseDeadPixelsSq = MouseDeadPixels * MouseDeadPixels;
     // Experimental Cloud-PC path: some remoting clients surface host trackpad swipes as
-    // wheel deltas (not raw Precision Touchpad HID). Enable by setting SWOOSH_REMOTE_WHEEL=1.
-    private readonly bool _remoteWheelEnabled = IsRemoteWheelEnabled();
-    private readonly bool _remoteWheelInvert = RemoteWheelInvertEnabled();
+    // wheel deltas (not raw Precision Touchpad HID). This is user-toggled in settings,
+    // hard-gated to remote sessions, and env-overridable for diagnostics.
+    private readonly bool _remoteSession = IsRemoteSession();
+    private bool _remoteWheelEnabled;
+    private bool _remoteWheelInvert = true;
     private const int RemoteWheelTriggerDelta = 16;
     private const int RemoteWheelRearmDelta = 10;
     private const int RemoteWheelIdleResetMs = 220;
@@ -141,21 +143,32 @@ public sealed class SwooshController : IDisposable
         Monitor,
     }
 
-    private static bool IsRemoteWheelEnabled()
+    private static bool IsRemoteSession()
     {
-        string? v = Environment.GetEnvironmentVariable("SWOOSH_REMOTE_WHEEL");
-        return string.Equals(v, "1", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "yes", StringComparison.OrdinalIgnoreCase);
+        try { return System.Windows.Forms.SystemInformation.TerminalServerSession; }
+        catch { return false; }
     }
 
-    private static bool RemoteWheelInvertEnabled()
+    private static bool TryReadEnvFlag(string name, out bool value)
     {
-        string? v = Environment.GetEnvironmentVariable("SWOOSH_REMOTE_WHEEL_INVERT");
-        if (string.IsNullOrWhiteSpace(v)) return true; // default for natural-scrolling trackpads over remoting
-        return string.Equals(v, "1", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) ||
-               string.Equals(v, "yes", StringComparison.OrdinalIgnoreCase);
+        value = false;
+        string? raw = Environment.GetEnvironmentVariable(name);
+        if (string.IsNullOrWhiteSpace(raw)) return false;
+        if (string.Equals(raw, "1", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(raw, "true", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(raw, "yes", StringComparison.OrdinalIgnoreCase))
+        {
+            value = true;
+            return true;
+        }
+        if (string.Equals(raw, "0", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(raw, "no", StringComparison.OrdinalIgnoreCase))
+        {
+            value = false;
+            return true;
+        }
+        return false;
     }
 
     // Preview destination desktop: when on, the virtual-desktop strip HUD highlights the
@@ -249,6 +262,25 @@ public sealed class SwooshController : IDisposable
         }
         _mouse.Enabled = s.MouseMiddleButtonHudEnabled;
         _mouse.ModifierVk = mouseModifierVk;
+        bool remoteWheelEnabled = s.RemoteWheelEnabled && _remoteSession;
+        if (TryReadEnvFlag("SWOOSH_REMOTE_WHEEL", out bool envRemoteEnabled))
+            remoteWheelEnabled = envRemoteEnabled;
+        bool remoteWheelInvert = s.RemoteWheelInvert;
+        if (TryReadEnvFlag("SWOOSH_REMOTE_WHEEL_INVERT", out bool envRemoteInvert))
+            remoteWheelInvert = envRemoteInvert;
+        _remoteWheelEnabled = remoteWheelEnabled;
+        _remoteWheelInvert = remoteWheelInvert;
+        if (!_remoteWheelEnabled)
+        {
+            _remoteWheelAccumX = 0;
+            _remoteWheelAccumY = 0;
+            _remoteWheelLastTick = 0;
+            _remoteWheelCooldownUntilTick = 0;
+            _remoteWheelGestureTarget = IntPtr.Zero;
+            _remoteWheelCommitted = false;
+            _remoteWheelCommittedZone = SnapZone.None;
+            _remoteWheelHudTimer.Stop();
+        }
         _previewDeskDest = s.PreviewDesktopDestination;
         _createDesktopOverflow = s.CreateDesktopOnOverflow;
         _appSwitch = s.AppSwitchOnHold;
@@ -765,7 +797,7 @@ public sealed class SwooshController : IDisposable
         _touchpad = new RawTouchpadListener(_window);
         _hotkeys = new HotkeyListener(_window);
         _mouse = new MouseGestureListener();
-        Log.Write($"Controller up. msgHwnd=0x{_window.Handle.ToInt64():X} hotkeys={_hotkeys.RegisteredCount} remoteWheel={_remoteWheelEnabled} invert={_remoteWheelInvert}");
+        Log.Write($"Controller up. msgHwnd=0x{_window.Handle.ToInt64():X} hotkeys={_hotkeys.RegisteredCount} remoteSession={_remoteSession}");
         _mouseHoldTimer.Tick += OnMouseHoldTimer;
         _mouseFailSafeTimer.Interval = TimeSpan.FromSeconds(MouseFailSafeSeconds);
         _mouseFailSafeTimer.Tick += OnMouseFailSafeTimer;
