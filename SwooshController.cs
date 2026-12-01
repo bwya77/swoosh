@@ -114,11 +114,14 @@ public sealed class SwooshController : IDisposable
     // Experimental Cloud-PC path: some remoting clients surface host trackpad swipes as
     // wheel deltas (not raw Precision Touchpad HID). Enable by setting SWOOSH_REMOTE_WHEEL=1.
     private readonly bool _remoteWheelEnabled = IsRemoteWheelEnabled();
-    private const int RemoteWheelTriggerDelta = 80;
+    private readonly bool _remoteWheelInvert = RemoteWheelInvertEnabled();
+    private const int RemoteWheelTriggerDelta = 24;
     private const int RemoteWheelIdleResetMs = 220;
+    private const int RemoteWheelHudMs = 150;
     private int _remoteWheelAccumX;
     private int _remoteWheelAccumY;
     private long _remoteWheelLastTick;
+    private readonly System.Windows.Threading.DispatcherTimer _remoteWheelHudTimer = new();
     private bool _mouseNeutralShown;
     private Win32.RECT _mouseWork;
     private bool _mouseHasWork;
@@ -135,6 +138,15 @@ public sealed class SwooshController : IDisposable
     private static bool IsRemoteWheelEnabled()
     {
         string? v = Environment.GetEnvironmentVariable("SWOOSH_REMOTE_WHEEL");
+        return string.Equals(v, "1", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(v, "yes", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool RemoteWheelInvertEnabled()
+    {
+        string? v = Environment.GetEnvironmentVariable("SWOOSH_REMOTE_WHEEL_INVERT");
+        if (string.IsNullOrWhiteSpace(v)) return true; // default for natural-scrolling trackpads over remoting
         return string.Equals(v, "1", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(v, "true", StringComparison.OrdinalIgnoreCase) ||
                string.Equals(v, "yes", StringComparison.OrdinalIgnoreCase);
@@ -428,22 +440,31 @@ public sealed class SwooshController : IDisposable
         _remoteWheelAccumX += dx;
         _remoteWheelAccumY += dy;
 
-        int ax = Math.Abs(_remoteWheelAccumX);
-        int ay = Math.Abs(_remoteWheelAccumY);
+        int sx = _remoteWheelInvert ? -_remoteWheelAccumX : _remoteWheelAccumX;
+        int sy = _remoteWheelInvert ? -_remoteWheelAccumY : _remoteWheelAccumY;
+        int ax = Math.Abs(sx);
+        int ay = Math.Abs(sy);
         if (Math.Max(ax, ay) < RemoteWheelTriggerDelta)
             return true; // consume while arming so titlebar-heavy apps don't eat partial wheel gestures
 
         SnapZone zone = SnapZone.None;
         if (ax >= ay)
-            zone = _remoteWheelAccumX > 0 ? SnapZone.RightHalf : SnapZone.LeftHalf;
+            zone = sx > 0 ? SnapZone.RightHalf : SnapZone.LeftHalf;
         else
-            zone = _remoteWheelAccumY > 0 ? SnapZone.Maximize : SnapZone.Minimize;
+            zone = sy > 0 ? SnapZone.Maximize : SnapZone.Minimize;
         zone = Gate(zone);
 
         _remoteWheelAccumX = 0;
         _remoteWheelAccumY = 0;
         if (zone == SnapZone.None)
             return true;
+
+        var work = _snapper.WorkAreaFor(target);
+        var rect = zone == SnapZone.Minimize ? MinimizeHint(work) : WindowSnapper.ZoneRect(work, zone);
+        _preview.ShowZone(rect, 1.0);
+        ShowMouseSnap(zone, 1.0);
+        _remoteWheelHudTimer.Stop();
+        _remoteWheelHudTimer.Start();
 
         _snapper.Apply(target, zone);
         _snapper.NotifySnapped(target, zone);
@@ -458,9 +479,6 @@ public sealed class SwooshController : IDisposable
             FocusWindowUnderCursorAfterMinimize(target);
         }
 
-        // Brief visual confirmation near the cursor; no lingering overlay.
-        ShowMouseSnap(zone, 1.0);
-        _chip.Hide();
         return true;
     }
 
@@ -698,10 +716,17 @@ public sealed class SwooshController : IDisposable
         _touchpad = new RawTouchpadListener(_window);
         _hotkeys = new HotkeyListener(_window);
         _mouse = new MouseGestureListener();
-        Log.Write($"Controller up. msgHwnd=0x{_window.Handle.ToInt64():X} hotkeys={_hotkeys.RegisteredCount} remoteWheel={_remoteWheelEnabled}");
+        Log.Write($"Controller up. msgHwnd=0x{_window.Handle.ToInt64():X} hotkeys={_hotkeys.RegisteredCount} remoteWheel={_remoteWheelEnabled} invert={_remoteWheelInvert}");
         _mouseHoldTimer.Tick += OnMouseHoldTimer;
         _mouseFailSafeTimer.Interval = TimeSpan.FromSeconds(MouseFailSafeSeconds);
         _mouseFailSafeTimer.Tick += OnMouseFailSafeTimer;
+        _remoteWheelHudTimer.Interval = TimeSpan.FromMilliseconds(RemoteWheelHudMs);
+        _remoteWheelHudTimer.Tick += (_, _) =>
+        {
+            _remoteWheelHudTimer.Stop();
+            _preview.Hide();
+            _chip.Hide();
+        };
 
         _touchpad.FrameDecoded += OnFrame;
         _gestures.GestureBegan += OnGestureBegan;
@@ -1800,6 +1825,7 @@ public sealed class SwooshController : IDisposable
         _mouseHoldTimer.Tick -= OnMouseHoldTimer;
         _mouseFailSafeTimer.Stop();
         _mouseFailSafeTimer.Tick -= OnMouseFailSafeTimer;
+        _remoteWheelHudTimer.Stop();
         _snapper.Snapped -= OnWindowSnapped;
         _preview.Close();
         _chip.Close();

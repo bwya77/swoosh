@@ -80,7 +80,8 @@ A few more:
 - Cloud PC experimental input: set environment variable `SWOOSH_REMOTE_WHEEL=1`
   before launch to treat wheel gestures over a titlebar as snap actions
   (useful when host trackpad swipes are remoted as wheel deltas instead of
-  Precision Touchpad HID input).
+  Precision Touchpad HID input). Direction is inverted by default for natural
+  scrolling clients; set `SWOOSH_REMOTE_WHEEL_INVERT=0` to disable inversion.
 - Pinch out to go fullscreen, pinch in to restore.
 - Hold two fingers, then swipe to move the window to another monitor or virtual
   desktop.

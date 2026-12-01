@@ -2,6 +2,10 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.84 - December 1, 2026
+
+- Tuned experimental Cloud PC wheel-input mode for usability: direction now defaults to natural-scroll inversion (`SWOOSH_REMOTE_WHEEL_INVERT=0` disables it), wheel trigger threshold is lower for faster response, and snap feedback overlays are shown briefly so target previews are visible.
+
 ## 0.1.83 - December 1, 2026
 
 - Added an experimental Cloud PC remote-input mode (set `SWOOSH_REMOTE_WHEEL=1`) that maps remoted wheel deltas over a window titlebar to snap actions, so host trackpad swipes can drive Swoosh even when Precision Touchpad HID is not forwarded into the session.
