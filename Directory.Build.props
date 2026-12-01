@@ -8,6 +8,6 @@
     baseline. Bump it together with the CHANGELOG when cutting a release.
   -->
   <PropertyGroup>
-    <Version>0.1.86</Version>
+    <Version>0.1.87</Version>
   </PropertyGroup>
 </Project>

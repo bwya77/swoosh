@@ -116,6 +116,7 @@ public sealed class SwooshController : IDisposable
     private readonly bool _remoteWheelEnabled = IsRemoteWheelEnabled();
     private readonly bool _remoteWheelInvert = RemoteWheelInvertEnabled();
     private const int RemoteWheelTriggerDelta = 16;
+    private const int RemoteWheelRearmDelta = 10;
     private const int RemoteWheelIdleResetMs = 220;
     private const int RemoteWheelHudMs = 260;
     private const int RemoteWheelCooldownMs = 120;
@@ -125,6 +126,7 @@ public sealed class SwooshController : IDisposable
     private long _remoteWheelCooldownUntilTick;
     private IntPtr _remoteWheelGestureTarget;
     private bool _remoteWheelCommitted;
+    private SnapZone _remoteWheelCommittedZone = SnapZone.None;
     private readonly System.Windows.Threading.DispatcherTimer _remoteWheelHudTimer = new();
     private bool _mouseNeutralShown;
     private Win32.RECT _mouseWork;
@@ -436,11 +438,9 @@ public sealed class SwooshController : IDisposable
             _remoteWheelAccumY = 0;
             _remoteWheelGestureTarget = IntPtr.Zero;
             _remoteWheelCommitted = false;
+            _remoteWheelCommittedZone = SnapZone.None;
         }
         _remoteWheelLastTick = now;
-
-        if (_remoteWheelCommitted)
-            return true;
 
         if (_remoteWheelGestureTarget == IntPtr.Zero)
         {
@@ -460,6 +460,34 @@ public sealed class SwooshController : IDisposable
         int sy = _remoteWheelInvert ? -_remoteWheelAccumY : _remoteWheelAccumY;
         int ax = Math.Abs(sx);
         int ay = Math.Abs(sy);
+
+        if (_remoteWheelCommitted)
+        {
+            int sdx = _remoteWheelInvert ? -dx : dx;
+            int sdy = _remoteWheelInvert ? -dy : dy;
+            int adx = Math.Abs(sdx);
+            int ady = Math.Abs(sdy);
+            if (Math.Max(adx, ady) < RemoteWheelRearmDelta)
+                return true;
+
+            SnapZone intent = adx >= ady
+                ? (sdx > 0 ? SnapZone.RightHalf : SnapZone.LeftHalf)
+                : (sdy > 0 ? SnapZone.Maximize : SnapZone.Minimize);
+
+            // Same-direction wheel tail: keep swallowing until idle timeout resets us.
+            if (intent == _remoteWheelCommittedZone)
+                return true;
+
+            // New direction while fingers stay down: re-arm immediately on the same target.
+            _remoteWheelCommitted = false;
+            _remoteWheelAccumX = dx;
+            _remoteWheelAccumY = dy;
+            sx = _remoteWheelInvert ? -_remoteWheelAccumX : _remoteWheelAccumX;
+            sy = _remoteWheelInvert ? -_remoteWheelAccumY : _remoteWheelAccumY;
+            ax = Math.Abs(sx);
+            ay = Math.Abs(sy);
+        }
+
         if (Math.Max(ax, ay) < RemoteWheelTriggerDelta)
             return true; // consume while arming so titlebar-heavy apps don't eat partial wheel gestures
 
@@ -474,6 +502,7 @@ public sealed class SwooshController : IDisposable
         _remoteWheelAccumY = 0;
         _remoteWheelCooldownUntilTick = now + RemoteWheelCooldownMs;
         _remoteWheelCommitted = true;
+        _remoteWheelCommittedZone = zone;
         if (zone == SnapZone.None)
             return true;
 

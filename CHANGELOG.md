@@ -2,6 +2,10 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.87 - December 1, 2026
+
+- Improved remote-wheel continuity in Cloud PC mode: after one snap commits, a new direction can now re-arm immediately on the same target without requiring finger lift, while same-direction wheel tail is still suppressed to prevent accidental repeat snaps.
+
 ## 0.1.86 - December 1, 2026
 
 - Fixed remote-wheel gesture chaining in Cloud PC mode. A wheel-gesture burst now locks to the first armed target window and commits at most one snap until the gesture goes idle, preventing follow-on snaps to windows revealed behind the moved target.
