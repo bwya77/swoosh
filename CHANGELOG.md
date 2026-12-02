@@ -2,6 +2,11 @@
 
 What's new in Swoosh. Newest changes are at the top.
 
+## 0.1.89 - December 1, 2026
+
+- Improved mouse-HUD snap responsiveness by coalescing redundant per-move HUD redraws and skipping costly foreground-forcing calls when the target window is already foreground.
+- Polished Snapping settings alignment and spacing, including Cloud/Remote wheel toggles under Mouse middle-button HUD, so toggles line up consistently and text no longer crowds nearby controls.
+
 ## 0.1.88 - December 1, 2026
 
 - Promoted Cloud PC remote-wheel input from env-var-only to a first-class Settings toggle under Snapping > Mouse middle-button HUD, with a matching direction-invert toggle.
