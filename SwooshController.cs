@@ -131,6 +131,12 @@ public sealed class SwooshController : IDisposable
     private SnapZone _remoteWheelCommittedZone = SnapZone.None;
     private readonly System.Windows.Threading.DispatcherTimer _remoteWheelHudTimer = new();
     private bool _mouseNeutralShown;
+    private long _mouseHudPerfStamp;
+    private bool _mouseHudPerfPreviewLogged;
+    private SnapZone _mouseHudLastZone = SnapZone.None;
+    private int _mouseHudLastProgressBucket = -1;
+    private bool _mouseHudLastRestore;
+    private const int MouseHudProgressBuckets = 24;
     private Win32.RECT _mouseWork;
     private bool _mouseHasWork;
     private Win32.RECT _mouseRestoreRect;
@@ -362,6 +368,15 @@ public sealed class SwooshController : IDisposable
         _preview.Hide();
         ShowMouseSnap(SnapZone.None, 0);
         _mouseNeutralShown = true;
+        _mouseHudLastZone = SnapZone.None;
+        _mouseHudLastProgressBucket = ProgressBucket(0);
+        _mouseHudLastRestore = false;
+        if (Perf.Enabled)
+        {
+            _mouseHudPerfStamp = Perf.Stamp();
+            _mouseHudPerfPreviewLogged = false;
+            Perf.Mark("mousehud.armed", _mouseHudPerfStamp, $"hwnd=0x{_target.ToInt64():X}");
+        }
         _mouseHoldTimer.Stop();
         _mouseHoldTimer.Interval = TimeSpan.FromMilliseconds(_mouseHoldDelayMs);
         _mouseHoldTimer.Start();
@@ -401,6 +416,9 @@ public sealed class SwooshController : IDisposable
                 _preview.Hide();
                 ShowMouseSnap(SnapZone.None, 0);
                 _mouseNeutralShown = true;
+                _mouseHudLastZone = SnapZone.None;
+                _mouseHudLastProgressBucket = ProgressBucket(0);
+                _mouseHudLastRestore = false;
             }
             return;
         }
@@ -418,6 +436,9 @@ public sealed class SwooshController : IDisposable
                 _preview.Hide();
                 ShowMouseSnap(SnapZone.None, 0);
                 _mouseNeutralShown = true;
+                _mouseHudLastZone = SnapZone.None;
+                _mouseHudLastProgressBucket = ProgressBucket(0);
+                _mouseHudLastRestore = false;
             }
             return;
         }
@@ -436,6 +457,9 @@ public sealed class SwooshController : IDisposable
                 _preview.Hide();
                 ShowMouseSnap(SnapZone.None, 0);
                 _mouseNeutralShown = true;
+                _mouseHudLastZone = SnapZone.None;
+                _mouseHudLastProgressBucket = ProgressBucket(0);
+                _mouseHudLastRestore = false;
             }
             return;
         }
@@ -443,6 +467,8 @@ public sealed class SwooshController : IDisposable
 
         bool restoreInsteadOfMax = zone == SnapZone.Maximize && _targetWasMax;
         bool showRestore = zone == SnapZone.Maximize && (_targetWasMax || _maxRestored);
+        if (!ShouldRedrawMouseHud(zone, progress, showRestore))
+            return;
         _demo.SetCaption(showRestore ? "Restore" : ZoneCaption(zone));
 
         var work = _mouseHasWork ? _mouseWork : _snapper.WorkAreaFor(_target);
@@ -451,6 +477,11 @@ public sealed class SwooshController : IDisposable
             : zone == SnapZone.Minimize ? MinimizeHint(work) : WindowSnapper.ZoneRect(work, zone);
         _preview.ShowZone(rect, progress);
         ShowMouseZoneOrRestoreChip(zone, progress, showRestore, work);
+        if (Perf.Enabled && !_mouseHudPerfPreviewLogged && _mouseHudPerfStamp != 0)
+        {
+            _mouseHudPerfPreviewLogged = true;
+            Perf.Mark("mousehud.preview", _mouseHudPerfStamp, $"zone={zone}");
+        }
     }
 
     private bool OnMouseWheel(Win32.POINT pt, int dx, int dy)
@@ -552,7 +583,7 @@ public sealed class SwooshController : IDisposable
         _stats.Add();
         if (zone != SnapZone.Minimize)
         {
-            Win32.ForceForeground(target);
+            ForceForegroundIfNeeded(target);
             MoveCursorToZone(zone);
         }
         else
@@ -586,6 +617,8 @@ public sealed class SwooshController : IDisposable
             double dyPx = pt.Y - _mouseStart.Y;
             UpdateMouseHold(dxPx, dyPx);
             CommitMouseHold();
+            if (Perf.Enabled && _mouseHudPerfStamp != 0)
+                Perf.Mark("mousehud.commit-hold", _mouseHudPerfStamp);
             FinishMouseHud();
             return;
         }
@@ -599,6 +632,8 @@ public sealed class SwooshController : IDisposable
         if (_downLatched)
         {
             CommitDownAction();
+            if (Perf.Enabled && _mouseHudPerfStamp != 0)
+                Perf.Mark("mousehud.commit-down", _mouseHudPerfStamp);
             FinishMouseHud();
             return;
         }
@@ -611,19 +646,25 @@ public sealed class SwooshController : IDisposable
         {
             if (zone == SnapZone.Maximize && _targetWasMax)
             {
+                long opStamp = Perf.Stamp();
                 _snapper.RestoreFromMaximized(_target);
+                if (Perf.Enabled)
+                    Perf.Mark("mousehud.restore-op", opStamp);
                 _demo.SetCaption("Restore");
             }
             else
             {
+                long opStamp = Perf.Stamp();
                 _snapper.Apply(_target, zone);
                 _snapper.NotifySnapped(_target, zone);
+                if (Perf.Enabled)
+                    Perf.Mark("mousehud.apply-op", opStamp, $"zone={zone}");
                 _demo.SetCaption(ZoneCaption(zone));
             }
             _stats.Add();
             if (zone != SnapZone.Minimize)
             {
-                Win32.ForceForeground(_target);
+                ForceForegroundIfNeeded(_target);
                 MoveCursorToZone(zone);
             }
             else
@@ -631,6 +672,8 @@ public sealed class SwooshController : IDisposable
                 FocusWindowUnderCursorAfterMinimize(_target);
             }
         }
+        if (Perf.Enabled && _mouseHudPerfStamp != 0)
+            Perf.Mark("mousehud.commit", _mouseHudPerfStamp, $"zone={zone}");
 
         FinishMouseHud();
     }
@@ -646,12 +689,16 @@ public sealed class SwooshController : IDisposable
             _mouseHoldMode = MouseHoldMode.Monitor;
             CacheMonitors();
             ShowMonitorMapForTarget(null);
+            if (Perf.Enabled && _mouseHudPerfStamp != 0)
+                Perf.Mark("mousehud.hold-monitor", _mouseHudPerfStamp);
             Log.Write("MouseHud hold -> monitor map");
             return;
         }
 
         _mouseHoldMode = MouseHoldMode.Desktop;
         OnHoldEngaged();
+        if (Perf.Enabled && _mouseHudPerfStamp != 0)
+            Perf.Mark("mousehud.hold-desktop", _mouseHudPerfStamp);
         Log.Write("MouseHud hold -> desktop/app HUD");
     }
 
@@ -741,6 +788,33 @@ public sealed class SwooshController : IDisposable
         _chip.ShowSnapAt(zone, progress, _mouseHudAnchor);
     }
 
+    private static int ProgressBucket(double progress)
+    {
+        double clamped = Math.Clamp(progress, 0, 1);
+        return (int)Math.Round(clamped * MouseHudProgressBuckets, MidpointRounding.AwayFromZero);
+    }
+
+    private bool ShouldRedrawMouseHud(SnapZone zone, double progress, bool restore)
+    {
+        int bucket = ProgressBucket(progress);
+        if (zone == _mouseHudLastZone &&
+            bucket == _mouseHudLastProgressBucket &&
+            restore == _mouseHudLastRestore)
+            return false;
+
+        _mouseHudLastZone = zone;
+        _mouseHudLastProgressBucket = bucket;
+        _mouseHudLastRestore = restore;
+        return true;
+    }
+
+    private static void ForceForegroundIfNeeded(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero) return;
+        if (Win32.GetForegroundWindow() == hwnd) return;
+        Win32.ForceForeground(hwnd);
+    }
+
     private void ShowMouseZoneOrRestoreChip(SnapZone zone, double progress, bool restore, Win32.RECT work)
     {
         if (restore && _mouseHasRestoreRect)
@@ -789,6 +863,11 @@ public sealed class SwooshController : IDisposable
         _mouseNeutralShown = false;
         _mouseHasWork = false;
         _mouseHasRestoreRect = false;
+        _mouseHudPerfStamp = 0;
+        _mouseHudPerfPreviewLogged = false;
+        _mouseHudLastZone = SnapZone.None;
+        _mouseHudLastProgressBucket = -1;
+        _mouseHudLastRestore = false;
     }
 
     public SwooshController()

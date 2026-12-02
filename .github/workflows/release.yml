@@ -8,7 +8,7 @@ name: Build & Release
 # trigger a build manually from the Actions tab via "Run workflow".
 on:
   push:
-    branches: [ main ]
+    branches: [ main, perf-cloudpc-latency ]
     paths-ignore:
       - '**.md'
       - 'LICENSE'
@@ -208,6 +208,16 @@ jobs:
             Out-File -Encoding ascii SHA256SUMS.txt
           Get-Content SHA256SUMS.txt
 
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: swoosh-${{ github.ref_name }}-${{ steps.ver.outputs.version }}
+          path: |
+            SwooshSetup-*.exe
+            Swoosh-*.zip
+            SHA256SUMS.txt
+          if-no-files-found: error
+
       # Signed SLSA build provenance: lets anyone verify a release artifact was built by this
       # repository's CI from this commit, with `gh attestation verify <file> --repo bwya77/swoosh`.
       - name: Attest build provenance
@@ -225,7 +235,7 @@ jobs:
         run: Copy-Item "${{ steps.attest.outputs.bundle-path }}" "Swoosh-${{ steps.ver.outputs.version }}.intoto.jsonl"
 
       - name: Create GitHub Release
-        if: steps.ver.outputs.should_release == 'true'
+        if: github.ref == 'refs/heads/main' && steps.ver.outputs.should_release == 'true'
         uses: softprops/action-gh-release@718ea10b132b3b2eba29c1007bb80653f286566b # v3
         with:
           tag_name: v${{ steps.ver.outputs.version }}

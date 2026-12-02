@@ -1,4 +1,5 @@
 using System.IO;
+using System.Diagnostics;
 
 namespace Swoosh;
 
@@ -36,5 +37,34 @@ public static class Log
                 File.AppendAllText(Path, $"{DateTime.Now:HH:mm:ss.fff}  {msg}{Environment.NewLine}");
         }
         catch { /* ignore */ }
+    }
+}
+
+/// <summary>Low-overhead opt-in perf timing helper for hot-path latency traces.</summary>
+public static class Perf
+{
+    public static readonly bool Enabled = ParseEnabled();
+    private static readonly double TickMs = 1000.0 / Stopwatch.Frequency;
+
+    private static bool ParseEnabled()
+    {
+        var v = Environment.GetEnvironmentVariable("SWOOSH_PERF")?.Trim();
+        if (string.IsNullOrEmpty(v)) return false;
+        return v == "1"
+            || v.Equals("true", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("yes", StringComparison.OrdinalIgnoreCase)
+            || v.Equals("on", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static long Stamp() => Stopwatch.GetTimestamp();
+
+    public static double ElapsedMs(long startStamp) =>
+        (Stopwatch.GetTimestamp() - startStamp) * TickMs;
+
+    public static void Mark(string stage, long startStamp, string? details = null)
+    {
+        if (!Enabled) return;
+        var text = details is null ? string.Empty : $" {details}";
+        Log.Write($"PERF {stage} {ElapsedMs(startStamp):0.00}ms{text}");
     }
 }
